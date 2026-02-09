@@ -1,0 +1,41 @@
+version: "3.9"
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: estates
+      MYSQL_USER: estates
+      MYSQL_PASSWORD: estates
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  web:
+    build: .
+    command: >
+      sh -c "
+          until python manage.py migrate --noinput; do
+            echo 'Waiting for DB...';
+            sleep 3;
+          done &&
+          python manage.py runserver 0.0.0.0:8000
+          "
+    volumes:
+      - ./src:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+
+volumes:
+  mysql_data:
